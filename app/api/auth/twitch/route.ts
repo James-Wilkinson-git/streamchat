@@ -12,7 +12,7 @@ export async function GET() {
   }
   const redirectUri = `${BASE_URL}/api/auth/twitch/callback`;
   const scope = encodeURIComponent(
-    "user:read:chat channel:read:chat moderator:manage:chat_messages moderator:manage:banned_users"
+    "user:read:chat moderator:manage:chat_messages moderator:manage:banned_users"
   );
   const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(
     redirectUri

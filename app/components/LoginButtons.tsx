@@ -7,7 +7,6 @@ interface AuthStatus {
 
 export function LoginButtons({
   auth,
-  onLogout,
 }: {
   auth: AuthStatus;
   onLogout?: () => void;

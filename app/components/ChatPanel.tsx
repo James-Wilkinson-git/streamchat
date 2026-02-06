@@ -134,7 +134,7 @@ export function ChatPanel({
             key={m.id}
             className="group wrap-break-word leading-snug py-0.5 flex items-start gap-1"
           >
-            <div className="flex-1 min-w-0 break-words">
+            <div className="flex-1 min-w-0 wrap-break-word">
               <span className="font-semibold text-foreground/90 mr-1.5">
                 {m.author}:
               </span>

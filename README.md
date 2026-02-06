@@ -19,16 +19,51 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). On iPad, use the same URL (ensure your iPad and dev machine are on the same network, or deploy and use the deployed URL).
 
-### 2. YouTube (required for YouTube chat)
+### 2. Google Cloud (YouTube chat)
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/).
-2. Create a project (or pick one) → **APIs & Services** → **Credentials** → **Create Credentials** → **OAuth 2.0 Client ID**.
-3. Application type: **Web application**.
-4. Under **Authorized redirect URIs** add:  
-   `http://localhost:3000/api/auth/youtube/callback`  
-   (Use your production URL when you deploy, e.g. `https://yourdomain.com/api/auth/youtube/callback`.)
-5. Enable **YouTube Data API v3** for the project: **APIs & Services** → **Library** → search “YouTube Data API v3” → Enable.
-6. Copy the **Client ID** and **Client secret** into `.env` as `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
+All of this happens in [Google Cloud Console](https://console.cloud.google.com/).
+
+#### A. Create or select a project
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Use the project dropdown at the top. Either **New Project** (e.g. “Stream Chat”) or pick an existing project.
+
+#### B. Enable YouTube Data API v3
+
+1. Go to **APIs & Services** → **Library** (left sidebar).
+2. Search for **YouTube Data API v3**.
+3. Open it and click **Enable**.
+
+#### C. Configure OAuth consent screen (required for OAuth)
+
+1. Go to **APIs & Services** → **OAuth consent screen**.
+2. Choose **External** (unless you use a Google Workspace org) → **Create**.
+3. Fill **App information**:
+   - **App name:** e.g. `Stream Chat`
+   - **User support email:** your email
+   - **Developer contact:** your email
+4. Click **Save and Continue**.
+5. **Scopes:** click **Add or Remove Scopes**, add:
+   - `.../auth/youtube.readonly`
+   - `.../auth/youtube.force-ssl` (for moderator actions)
+   - `.../auth/userinfo.email`
+     Then **Save and Continue**.
+6. **Test users** (if app is in “Testing”): add your Google account so you can sign in. **Save and Continue**.
+7. **Summary** → **Back to Dashboard**.
+
+#### D. Create OAuth 2.0 credentials
+
+1. Go to **APIs & Services** → **Credentials**.
+2. **Create Credentials** → **OAuth client ID**.
+3. **Application type:** **Web application**.
+4. **Name:** e.g. `Stream Chat web`.
+5. **Authorized redirect URIs** → **Add URI** for each environment you use:
+   - Local: `http://localhost:3000/api/auth/youtube/callback`
+   - Production (e.g. Render): `https://YOUR-APP-NAME.onrender.com/api/auth/youtube/callback`
+6. Click **Create**.
+7. Copy the **Client ID** and **Client secret** (you can download the JSON). Put them in `.env`:
+   - `YOUTUBE_CLIENT_ID` = Client ID
+   - `YOUTUBE_CLIENT_SECRET` = Client secret
 
 ### 3. Twitch (optional for reading chat; required for “Log in with Twitch”)
 
@@ -44,6 +79,31 @@ Open [http://localhost:3000](http://localhost:3000). On iPad, use the same URL (
 ### 4. Production
 
 Set `NEXT_PUBLIC_APP_URL` to your public URL (e.g. `https://yourdomain.com`) and use that same base URL in your YouTube and Twitch redirect URIs.
+
+### Deploy on Render
+
+1. **Push your repo** to GitHub (or GitLab) and connect it to [Render](https://render.com).
+
+2. **Create a Web Service** (not Static Site), connect the repo. Render usually auto-detects Next.js. If not, set:
+
+   - **Build command:** `npm install && npm run build`
+   - **Start command:** `npm start`
+   - **Node version:** 20 (or set in **Environment** → `NODE_VERSION` = `20`)
+
+3. **Environment variables** (Render dashboard → your service → **Environment**):
+
+   - `NEXT_PUBLIC_APP_URL` = `https://<your-service-name>.onrender.com` (your actual Render URL)
+   - `YOUTUBE_CLIENT_ID` = (from Google Cloud)
+   - `YOUTUBE_CLIENT_SECRET` = (from Google Cloud)
+   - `TWITCH_CLIENT_ID` = (from Twitch Developer Console)
+   - `TWITCH_CLIENT_SECRET` = (from Twitch Developer Console)
+
+4. **OAuth redirect URIs** – use your Render URL:
+
+   - **Google Cloud** (YouTube): add `https://<your-service-name>.onrender.com/api/auth/youtube/callback` to Authorized redirect URIs.
+   - **Twitch**: add `https://<your-service-name>.onrender.com/api/auth/twitch/callback` to OAuth Redirect URLs.
+
+5. Deploy. On the free plan the service may spin down after ~15 min idle; the first request after that will be slow (cold start).
 
 ## Usage
 
