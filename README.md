@@ -43,11 +43,10 @@ All of this happens in [Google Cloud Console](https://console.cloud.google.com/)
    - **User support email:** your email
    - **Developer contact:** your email
 4. Click **Save and Continue**.
-5. **Scopes:** click **Add or Remove Scopes**, add:
-   - `.../auth/youtube.readonly`
-   - `.../auth/youtube.force-ssl` (for moderator actions)
-   - `.../auth/userinfo.email`
-     Then **Save and Continue**.
+5. **Scopes:** click **Add or Remove Scopes**, add only:
+   - `https://www.googleapis.com/auth/youtube.readonly`
+     Then **Save and Continue**.  
+     This app requests only read-only scope so you can avoid Google’s sensitive-scope app verification. Viewing your own live chat works with this scope. Moderation (delete/ban/timeout) would require `youtube.force-ssl`, which is a sensitive scope and needs verification.
 6. **Test users** (if app is in “Testing”): add your Google account so you can sign in. **Save and Continue**.
 7. **Summary** → **Back to Dashboard**.
 

@@ -1,10 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+function getBaseUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `https://${raw}`;
+}
 
 function clearCookies(platform: string | null) {
-  const response = NextResponse.redirect(BASE_URL);
-  const opts = { path: "/", maxAge: 0 };
+  const baseUrl = getBaseUrl();
+  const response = NextResponse.redirect(baseUrl);
+  const opts = {
+    path: "/",
+    maxAge: 0,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+  };
   if (platform === "youtube" || platform === "all") {
     response.cookies.set("youtube_access_token", "", opts);
     response.cookies.set("youtube_refresh_token", "", opts);

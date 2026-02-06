@@ -32,8 +32,13 @@ export async function POST(request: NextRequest) {
     );
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
+      const message =
+        res.status === 403
+          ? "YouTube moderation requires the manage scope (youtube.force-ssl). This app requests only read-only scope to avoid sensitive scope verification."
+          : (err as { error?: { message?: string } })?.error?.message ??
+            "Failed to delete message";
       return NextResponse.json(
-        { error: "Failed to delete message", details: err },
+        { error: message, details: err },
         { status: res.status }
       );
     }
@@ -68,8 +73,13 @@ export async function POST(request: NextRequest) {
     );
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
+      const message =
+        res.status === 403
+          ? "YouTube moderation requires the manage scope (youtube.force-ssl). This app requests only read-only scope to avoid sensitive scope verification."
+          : (err as { error?: { message?: string } })?.error?.message ??
+            "Failed to ban/timeout user";
       return NextResponse.json(
-        { error: "Failed to ban/timeout user", details: err },
+        { error: message, details: err },
         { status: res.status }
       );
     }
