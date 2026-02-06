@@ -24,4 +24,3 @@ export async function GET() {
   )}&response_type=code&scope=${scope}&force_verify=false`;
   return NextResponse.redirect(url);
 }
-gqwd;
