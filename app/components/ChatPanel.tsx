@@ -3,6 +3,106 @@
 import { useEffect, useRef, useState } from "react";
 import type { UnifiedMessage } from "@/lib/types";
 
+const TWITCH_EMOTE_URL = "https://static-cdn.jtvnw.net/emoticons/v2";
+
+type MessageSegment =
+  | { type: "text"; value: string }
+  | { type: "emote"; id: string };
+
+function parseTwitchEmotes(
+  text: string,
+  emotes: Record<string, string[]>
+): MessageSegment[] {
+  const segments: { start: number; end: number; id: string }[] = [];
+  for (const [id, ranges] of Object.entries(emotes)) {
+    for (const range of ranges) {
+      const [startStr, endStr] = range.split("-");
+      const start = parseInt(startStr, 10);
+      const end = parseInt(endStr, 10);
+      if (!Number.isNaN(start) && !Number.isNaN(end))
+        segments.push({ start, end, id });
+    }
+  }
+  segments.sort((a, b) => a.start - b.start);
+  const out: MessageSegment[] = [];
+  let lastEnd = -1;
+  for (const seg of segments) {
+    if (seg.start > lastEnd + 1) {
+      out.push({ type: "text", value: text.slice(lastEnd + 1, seg.start) });
+    }
+    out.push({ type: "emote", id: seg.id });
+    lastEnd = Math.max(lastEnd, seg.end);
+  }
+  if (lastEnd < text.length - 1) {
+    out.push({ type: "text", value: text.slice(lastEnd + 1) });
+  }
+  if (out.length === 0 && text) out.push({ type: "text", value: text });
+  return out;
+}
+
+function MessageBody({
+  platform,
+  text,
+  raw,
+}: {
+  platform: string;
+  text: string;
+  raw?: unknown;
+}) {
+  if (
+    platform === "twitch" &&
+    raw &&
+    typeof raw === "object" &&
+    "emotes" in raw
+  ) {
+    const emotes = (raw as { emotes?: Record<string, string[]> }).emotes;
+    if (emotes && Object.keys(emotes).length > 0) {
+      const segments = parseTwitchEmotes(text, emotes);
+      const theme = "dark";
+      return (
+        <span className="text-foreground/80 inline-flex flex-wrap items-center gap-0.5">
+          {segments.map((seg, i) =>
+            seg.type === "text" ? (
+              <span key={i}>{seg.value}</span>
+            ) : (
+              <img
+                key={i}
+                src={`${TWITCH_EMOTE_URL}/${seg.id}/default/${theme}/2.0`}
+                alt=""
+                className="inline-block align-middle h-5 w-5 object-contain"
+                loading="lazy"
+              />
+            )
+          )}
+        </span>
+      );
+    }
+  }
+  if (platform === "youtube") {
+    const parts = text.split(/(:[a-zA-Z0-9_]+:)/g);
+    if (parts.length > 1) {
+      return (
+        <span className="text-foreground/80">
+          {parts.map((part, i) =>
+            /^:[a-zA-Z0-9_]+:$/.test(part) ? (
+              <span
+                key={i}
+                className="rounded px-0.5 bg-foreground/10 dark:bg-foreground/15 font-medium"
+                title="Custom emoji (YouTube does not provide image URLs via API)"
+              >
+                {part}
+              </span>
+            ) : (
+              <span key={i}>{part}</span>
+            )
+          )}
+        </span>
+      );
+    }
+  }
+  return <span className="text-foreground/80">{text}</span>;
+}
+
 const PLATFORM_COLORS: Record<string, string> = {
   youtube: "bg-red-500/20 border-red-500/50",
   twitch: "bg-purple-500/20 border-purple-500/50",
@@ -138,7 +238,7 @@ export function ChatPanel({
               <span className="font-semibold text-foreground/90 mr-1.5">
                 {m.author}:
               </span>
-              <span className="text-foreground/80">{m.text}</span>
+              <MessageBody platform={platform} text={m.text} raw={m.raw} />
             </div>
             {canModerate &&
               onModerate &&

@@ -11,6 +11,8 @@ export interface StoredTwitchMessage {
   message: string;
   timestamp: number;
   color?: string;
+  /** Emote positions from IRC tags: emote_id -> ['start-end', ...] (zero-based) */
+  emotes?: Record<string, string[]>;
 }
 
 const channelMessages = new Map<string, StoredTwitchMessage[]>();
@@ -42,6 +44,7 @@ export function addTwitchMessage(
     message,
     timestamp: Date.now(),
     color: userstate.color,
+    emotes: userstate.emotes,
   });
   if (list.length > MAX_MESSAGES_PER_CHANNEL) {
     list.splice(0, list.length - MAX_MESSAGES_PER_CHANNEL);
