@@ -28,7 +28,7 @@ export function LoginButtons({
       ) : (
         <a
           href="/api/auth/youtube"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium text-sm"
+          className="inline-flex items-center px-2 py-2 rounded-sm bg-red-600 hover:bg-red-700 text-white font-medium text-sm"
         >
           Log in with YouTube
         </a>
@@ -48,7 +48,7 @@ export function LoginButtons({
       ) : (
         <a
           href="/api/auth/twitch"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-medium text-sm"
+          className="inline-flex items-center px-2 py-2 rounded-sm bg-purple-600 hover:bg-purple-700 text-white font-medium text-sm"
         >
           Log in with Twitch
         </a>

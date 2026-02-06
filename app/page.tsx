@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChatPanel } from "./components/ChatPanel";
 import { LoginButtons } from "./components/LoginButtons";
-import {
-  YouTubeStreamInput,
-  TwitchStreamInput,
-} from "./components/StreamInput";
 import { TwitchAdsManager } from "./components/TwitchAdsManager";
 import type { UnifiedMessage } from "@/lib/types";
 
@@ -102,37 +98,70 @@ export default function Home() {
     }
   }, []);
 
-  const startYouTube = useCallback(
-    async (videoId: string | null, channelId: string | null) => {
-      if (!auth.youtube) {
-        setYoutubeError("Log in with YouTube first");
+  const loadMyYouTube = useCallback(async () => {
+    if (!auth.youtube) return;
+    setYoutubeError(null);
+    setYoutubeLoading(true);
+    setYoutubeMessages([]);
+    youtubePageTokenRef.current = "";
+    try {
+      const res = await fetch("/api/youtube/me/live", {
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setYoutubeLiveChatId(null);
+        setYoutubeError(
+          res.status === 404
+            ? "You're not live"
+            : data.error || "Failed to load"
+        );
         return;
       }
-      setYoutubeError(null);
-      setYoutubeLoading(true);
-      setYoutubeMessages([]);
-      youtubePageTokenRef.current = "";
-      try {
-        const params = new URLSearchParams();
-        if (videoId) params.set("videoId", videoId);
-        if (channelId) params.set("channelId", channelId);
-        const res = await fetch(`/api/youtube/live-chat-id?${params}`, {
-          credentials: "include",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setYoutubeError(data.error || "Failed to get live chat");
-          setYoutubeLiveChatId(null);
-          return;
-        }
-        setYoutubeLiveChatId(data.liveChatId);
-        setYoutubeTitle(videoId ? `Video ${data.videoId}` : `Channel live`);
-      } finally {
-        setYoutubeLoading(false);
+      setYoutubeLiveChatId(data.liveChatId);
+      setYoutubeTitle(data.title ?? "Live");
+    } finally {
+      setYoutubeLoading(false);
+    }
+  }, [auth.youtube]);
+
+  const loadMyTwitch = useCallback(async () => {
+    if (!auth.twitch) return;
+    setTwitchError(null);
+    setTwitchLoading(true);
+    setTwitchMessages([]);
+    try {
+      const res = await fetch("/api/twitch/me", { credentials: "include" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setTwitchChannel("");
+        setTwitchError(data.error || "Failed to load");
+        return;
       }
-    },
-    [auth.youtube]
-  );
+      setTwitchChannel(data.login ?? "");
+    } finally {
+      setTwitchLoading(false);
+    }
+  }, [auth.twitch]);
+
+  useEffect(() => {
+    if (auth.youtube) loadMyYouTube();
+    else {
+      setYoutubeLiveChatId(null);
+      setYoutubeTitle("");
+      setYoutubeError(null);
+      setYoutubeMessages([]);
+    }
+  }, [auth.youtube, loadMyYouTube]);
+
+  useEffect(() => {
+    if (auth.twitch) loadMyTwitch();
+    else {
+      setTwitchChannel("");
+      setTwitchError(null);
+      setTwitchMessages([]);
+    }
+  }, [auth.twitch, loadMyTwitch]);
 
   useEffect(() => {
     const liveChatId = youtubeLiveChatId;
@@ -184,13 +213,6 @@ export default function Home() {
         clearTimeout(youtubePollTimerRef.current);
     };
   }, [youtubeLiveChatId]);
-
-  const startTwitch = useCallback((channel: string) => {
-    setTwitchError(null);
-    setTwitchChannel(channel);
-    setTwitchMessages([]);
-    setTwitchLoading(true);
-  }, []);
 
   const pollTwitch = useCallback(async () => {
     if (!twitchChannel) return;
@@ -300,41 +322,19 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-zinc-100 dark:bg-zinc-900 text-foreground flex flex-col">
       <header className="shrink-0 border-b border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 backdrop-blur safe-area-padding">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col gap-4">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col gap-1">
           <h1 className="text-2xl font-bold tracking-tight">Stream Chat</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Combine YouTube and Twitch live chats in one place. TikTok and
-            Instagram are not yet supported by public APIs.
+            Combine YouTube and Twitch live chats in one place.
           </p>
           <LoginButtons auth={auth} onLogout={fetchAuthStatus} />
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 flex flex-col gap-6">
-        <section className="sticky top-0 z-10 grid grid-cols-1 md:grid-cols-2 gap-6 py-2 -mx-4 px-4 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-700/50 pb-4">
-          <div className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">YouTube</h2>
-            <YouTubeStreamInput onStart={startYouTube} />
-            {!auth.youtube && (
-              <p className="text-sm text-zinc-500">
-                Log in with YouTube to load live chat.
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Twitch</h2>
-            <TwitchStreamInput onStart={startTwitch} />
-            <p className="text-sm text-zinc-500">
-              No login required to read Twitch chat.
-            </p>
-          </div>
-        </section>
-
-        <TwitchAdsManager />
-
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-0">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-2 py-2 flex flex-col">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-2 flex-1 min-h-0">
           <ChatPanel
-            title={youtubeTitle}
+            title={youtubeTitle || (auth.youtube ? "YouTube" : "")}
             platform="youtube"
             messages={youtubeMessages}
             isLoading={youtubeLoading && youtubeMessages.length === 0}
@@ -343,24 +343,27 @@ export default function Home() {
             onModerate={handleModerate}
             canModerate={auth.youtube && !!youtubeLiveChatId}
           />
-          <ChatPanel
-            title={twitchChannel ? `#${twitchChannel}` : ""}
-            platform="twitch"
-            messages={twitchMessages}
-            isLoading={twitchLoading && twitchMessages.length === 0}
-            error={twitchError}
-            onClear={twitchChannel ? clearTwitch : undefined}
-            onModerate={handleModerate}
-            canModerate={auth.twitch && !!twitchChannel}
-          />
-        </section>
-
-        <section className="rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-600 p-6 text-center text-zinc-500 dark:text-zinc-400">
-          <p className="font-medium">TikTok &amp; Instagram</p>
-          <p className="text-sm mt-1">
-            Not available: TikTok and Instagram do not offer public live chat
-            APIs for third-party apps.
-          </p>
+          <div className="flex flex-col gap-1 min-h-0">
+            {auth.twitch && twitchChannel && (
+              <TwitchAdsManager className="shrink-0" />
+            )}
+            <ChatPanel
+              title={
+                twitchChannel
+                  ? `#${twitchChannel}`
+                  : auth.twitch
+                  ? "Twitch"
+                  : ""
+              }
+              platform="twitch"
+              messages={twitchMessages}
+              isLoading={twitchLoading && twitchMessages.length === 0}
+              error={twitchError}
+              onClear={twitchChannel ? clearTwitch : undefined}
+              onModerate={handleModerate}
+              canModerate={auth.twitch && !!twitchChannel}
+            />
+          </div>
         </section>
       </main>
     </div>
