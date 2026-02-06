@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID;
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+function getBaseUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `https://${raw}`;
+}
 
 export async function GET() {
   if (!TWITCH_CLIENT_ID) {
@@ -10,7 +15,7 @@ export async function GET() {
       { status: 503 }
     );
   }
-  const redirectUri = `${BASE_URL}/api/auth/twitch/callback`;
+  const redirectUri = `${getBaseUrl()}/api/auth/twitch/callback`;
   const scope = encodeURIComponent(
     "user:read:chat moderator:manage:chat_messages moderator:manage:banned_users"
   );
@@ -19,3 +24,4 @@ export async function GET() {
   )}&response_type=code&scope=${scope}&force_verify=false`;
   return NextResponse.redirect(url);
 }
+gqwd;

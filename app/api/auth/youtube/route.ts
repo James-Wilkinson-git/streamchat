@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 
 const YOUTUBE_CLIENT_ID = process.env.YOUTUBE_CLIENT_ID;
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+function getBaseUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `https://${raw}`;
+}
 
 export async function GET() {
   if (!YOUTUBE_CLIENT_ID) {
@@ -13,7 +18,8 @@ export async function GET() {
       { status: 503 }
     );
   }
-  const redirectUri = `${BASE_URL}/api/auth/youtube/callback`;
+  const baseUrl = getBaseUrl();
+  const redirectUri = `${baseUrl}/api/auth/youtube/callback`;
   const scope = encodeURIComponent(
     "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/userinfo.email"
   );

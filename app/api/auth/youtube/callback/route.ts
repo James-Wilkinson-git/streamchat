@@ -2,20 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 
 const YOUTUBE_CLIENT_ID = process.env.YOUTUBE_CLIENT_ID;
 const YOUTUBE_CLIENT_SECRET = process.env.YOUTUBE_CLIENT_SECRET;
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+function getBaseUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `https://${raw}`;
+}
 
 export async function GET(request: NextRequest) {
+  const baseUrl = getBaseUrl();
   const code = request.nextUrl.searchParams.get("code");
   const error = request.nextUrl.searchParams.get("error");
   if (error) {
     return NextResponse.redirect(
-      `${BASE_URL}?youtube_error=${encodeURIComponent(error)}`
+      `${baseUrl}?youtube_error=${encodeURIComponent(error)}`
     );
   }
   if (!code || !YOUTUBE_CLIENT_ID || !YOUTUBE_CLIENT_SECRET) {
-    return NextResponse.redirect(`${BASE_URL}?youtube_error=missing_config`);
+    return NextResponse.redirect(`${baseUrl}?youtube_error=missing_config`);
   }
-  const redirectUri = `${BASE_URL}/api/auth/youtube/callback`;
+  const redirectUri = `${baseUrl}/api/auth/youtube/callback`;
   const body = new URLSearchParams({
     code,
     client_id: YOUTUBE_CLIENT_ID,
@@ -31,7 +37,7 @@ export async function GET(request: NextRequest) {
   if (!res.ok) {
     const err = await res.text();
     return NextResponse.redirect(
-      `${BASE_URL}?youtube_error=${encodeURIComponent(err)}`
+      `${baseUrl}?youtube_error=${encodeURIComponent(err)}`
     );
   }
   const data = (await res.json()) as {
@@ -39,7 +45,7 @@ export async function GET(request: NextRequest) {
     refresh_token?: string;
     expires_in: number;
   };
-  const response = NextResponse.redirect(BASE_URL);
+  const response = NextResponse.redirect(baseUrl);
   response.cookies.set("youtube_access_token", data.access_token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

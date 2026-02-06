@@ -2,20 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID;
 const TWITCH_CLIENT_SECRET = process.env.TWITCH_CLIENT_SECRET;
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+function getBaseUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `https://${raw}`;
+}
 
 export async function GET(request: NextRequest) {
+  const baseUrl = getBaseUrl();
   const code = request.nextUrl.searchParams.get("code");
   const error = request.nextUrl.searchParams.get("error");
   if (error) {
     return NextResponse.redirect(
-      `${BASE_URL}?twitch_error=${encodeURIComponent(error)}`
+      `${baseUrl}?twitch_error=${encodeURIComponent(error)}`
     );
   }
   if (!code || !TWITCH_CLIENT_ID || !TWITCH_CLIENT_SECRET) {
-    return NextResponse.redirect(`${BASE_URL}?twitch_error=missing_config`);
+    return NextResponse.redirect(`${baseUrl}?twitch_error=missing_config`);
   }
-  const redirectUri = `${BASE_URL}/api/auth/twitch/callback`;
+  const redirectUri = `${baseUrl}/api/auth/twitch/callback`;
   const body = new URLSearchParams({
     code,
     client_id: TWITCH_CLIENT_ID,
@@ -31,14 +37,14 @@ export async function GET(request: NextRequest) {
   if (!res.ok) {
     const err = await res.text();
     return NextResponse.redirect(
-      `${BASE_URL}?twitch_error=${encodeURIComponent(err)}`
+      `${baseUrl}?twitch_error=${encodeURIComponent(err)}`
     );
   }
   const data = (await res.json()) as {
     access_token: string;
     expires_in: number;
   };
-  const response = NextResponse.redirect(BASE_URL);
+  const response = NextResponse.redirect(baseUrl);
   response.cookies.set("twitch_access_token", data.access_token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
