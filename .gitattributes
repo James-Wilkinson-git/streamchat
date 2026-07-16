@@ -1,0 +1,14 @@
+# Normalize all text files to LF in the repo and on checkout, regardless of
+# platform or local core.autocrlf setting, so Windows/Mac/Linux contributors
+# all see identical line endings.
+* text=auto eol=lf
+
+# Binary files - never touch line endings
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.woff binary
+*.woff2 binary
