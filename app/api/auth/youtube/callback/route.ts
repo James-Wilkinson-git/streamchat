@@ -15,11 +15,13 @@ export async function GET(request: NextRequest) {
   const error = request.nextUrl.searchParams.get("error");
   if (error) {
     return NextResponse.redirect(
-      `${baseUrl}?youtube_error=${encodeURIComponent(error)}`
+      `${baseUrl}/setup?youtube_error=${encodeURIComponent(error)}`
     );
   }
   if (!code || !YOUTUBE_CLIENT_ID || !YOUTUBE_CLIENT_SECRET) {
-    return NextResponse.redirect(`${baseUrl}?youtube_error=missing_config`);
+    return NextResponse.redirect(
+      `${baseUrl}/setup?youtube_error=missing_config`
+    );
   }
   const redirectUri = `${baseUrl}/api/auth/youtube/callback`;
   const body = new URLSearchParams({
@@ -37,7 +39,7 @@ export async function GET(request: NextRequest) {
   if (!res.ok) {
     const err = await res.text();
     return NextResponse.redirect(
-      `${baseUrl}?youtube_error=${encodeURIComponent(err)}`
+      `${baseUrl}/setup?youtube_error=${encodeURIComponent(err)}`
     );
   }
   const data = (await res.json()) as {
@@ -45,7 +47,7 @@ export async function GET(request: NextRequest) {
     refresh_token?: string;
     expires_in: number;
   };
-  const response = NextResponse.redirect(baseUrl);
+  const response = NextResponse.redirect(`${baseUrl}/setup`);
   response.cookies.set("youtube_access_token", data.access_token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

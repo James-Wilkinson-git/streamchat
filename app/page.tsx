@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ChatPanel } from "./components/ChatPanel";
-import { LoginButtons } from "./components/LoginButtons";
-import { TwitchAdsManager } from "./components/TwitchAdsManager";
+import { TwitchStreamStats } from "./components/TwitchStreamStats";
+import { TwitchAdsControl } from "./components/TwitchAdsControl";
+import { TwitchRaidButton } from "./components/TwitchRaidButton";
 import type { UnifiedMessage } from "@/lib/types";
 
 interface YouTubeMessageItem {
@@ -63,7 +65,6 @@ export default function Home() {
   const [youtubeLiveChatId, setYoutubeLiveChatId] = useState<string | null>(
     null
   );
-  const [youtubeTitle, setYoutubeTitle] = useState("");
   const [twitchChannel, setTwitchChannel] = useState("");
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
   const [twitchError, setTwitchError] = useState<string | null>(null);
@@ -84,19 +85,6 @@ export default function Home() {
   useEffect(() => {
     fetchAuthStatus();
   }, [fetchAuthStatus]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(
-      typeof window !== "undefined" ? window.location.search : ""
-    );
-    const yErr = params.get("youtube_error");
-    const tErr = params.get("twitch_error");
-    if (yErr) setYoutubeError(decodeURIComponent(yErr));
-    if (tErr) setTwitchError(decodeURIComponent(tErr));
-    if (yErr || tErr) {
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-  }, []);
 
   const loadMyYouTube = useCallback(async () => {
     if (!auth.youtube) return;
@@ -119,7 +107,6 @@ export default function Home() {
         return;
       }
       setYoutubeLiveChatId(data.liveChatId);
-      setYoutubeTitle(data.title ?? "Live");
     } finally {
       setYoutubeLoading(false);
     }
@@ -148,7 +135,6 @@ export default function Home() {
     if (auth.youtube) loadMyYouTube();
     else {
       setYoutubeLiveChatId(null);
-      setYoutubeTitle("");
       setYoutubeError(null);
       setYoutubeMessages([]);
     }
@@ -245,19 +231,19 @@ export default function Home() {
     return () => clearInterval(id);
   }, [twitchChannel, pollTwitch]);
 
-  const clearYouTube = useCallback(() => {
-    if (youtubePollTimerRef.current) clearTimeout(youtubePollTimerRef.current);
-    setYoutubeLiveChatId(null);
-    setYoutubeMessages([]);
-    setYoutubeTitle("");
-    setYoutubeError(null);
-  }, []);
+  const combinedMessages = useMemo(() => {
+    return [...youtubeMessages, ...twitchMessages]
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .slice(-500);
+  }, [youtubeMessages, twitchMessages]);
 
-  const clearTwitch = useCallback(() => {
-    setTwitchChannel("");
-    setTwitchMessages([]);
-    setTwitchError(null);
-  }, []);
+  const combinedError =
+    [
+      twitchError && `Twitch: ${twitchError}`,
+      youtubeError && `YouTube: ${youtubeError}`,
+    ]
+      .filter(Boolean)
+      .join(" · ") || null;
 
   const handleModerate = useCallback(
     async (
@@ -319,52 +305,70 @@ export default function Home() {
     [youtubeLiveChatId, twitchChannel]
   );
 
+  const connected = auth.youtube || auth.twitch;
+
   return (
-    <div className="min-h-screen bg-zinc-100 dark:bg-zinc-900 text-foreground flex flex-col">
-      <header className="shrink-0 border-b border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 backdrop-blur safe-area-padding">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight">Stream Chat</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Combine YouTube and Twitch live chats in one place.
-          </p>
-          <LoginButtons auth={auth} onLogout={fetchAuthStatus} />
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <header className="shrink-0 border-b border-black/[0.06] dark:border-white/10 bg-white/70 dark:bg-black/30 backdrop-blur-md safe-area-padding sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                connected
+                  ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]"
+                  : "bg-zinc-400 dark:bg-zinc-600"
+              }`}
+            />
+            <h1 className="text-sm font-semibold tracking-tight text-foreground/90">
+              Stream Chat
+            </h1>
+          </div>
+          <Link
+            href="/setup"
+            className="text-xs font-medium text-foreground/40 hover:text-foreground/80 transition-colors"
+            title="Log in / manage connections"
+          >
+            ⚙ Setup
+          </Link>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-2 py-2 flex flex-col">
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-2 flex-1 min-h-0">
-          <ChatPanel
-            title={youtubeTitle || (auth.youtube ? "YouTube" : "")}
-            platform="youtube"
-            messages={youtubeMessages}
-            isLoading={youtubeLoading && youtubeMessages.length === 0}
-            error={youtubeError}
-            onClear={youtubeLiveChatId ? clearYouTube : undefined}
-            onModerate={handleModerate}
-            canModerate={auth.youtube && !!youtubeLiveChatId}
-          />
-          <div className="flex flex-col gap-1 min-h-0">
-            {auth.twitch && twitchChannel && (
-              <TwitchAdsManager className="shrink-0" />
-            )}
-            <ChatPanel
-              title={
-                twitchChannel
-                  ? `#${twitchChannel}`
-                  : auth.twitch
-                  ? "Twitch"
-                  : ""
-              }
-              platform="twitch"
-              messages={twitchMessages}
-              isLoading={twitchLoading && twitchMessages.length === 0}
-              error={twitchError}
-              onClear={twitchChannel ? clearTwitch : undefined}
-              onModerate={handleModerate}
-              canModerate={auth.twitch && !!twitchChannel}
-            />
+      <main className="flex-1 max-w-6xl w-full mx-auto px-2 py-2 flex flex-col gap-2">
+        {!connected && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-black/[0.06] dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-4 py-3 text-sm">
+            <span className="text-foreground/60">
+              Not connected to YouTube or Twitch.
+            </span>
+            <Link
+              href="/setup"
+              className="shrink-0 inline-flex items-center rounded-lg bg-foreground text-background px-3 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity"
+            >
+              Go to Setup →
+            </Link>
           </div>
-        </section>
+        )}
+        {auth.twitch && twitchChannel && (
+          <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-black/[0.06] dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-4 py-2.5 shrink-0">
+            <TwitchStreamStats />
+            <div className="h-4 w-px bg-black/10 dark:bg-white/10 hidden sm:block" />
+            <TwitchAdsControl />
+            <div className="h-4 w-px bg-black/10 dark:bg-white/10 hidden sm:block" />
+            <TwitchRaidButton channel={twitchChannel} />
+          </section>
+        )}
+        <ChatPanel
+          messages={combinedMessages}
+          isLoading={
+            (youtubeLoading && youtubeMessages.length === 0) ||
+            (twitchLoading && twitchMessages.length === 0)
+          }
+          error={combinedError}
+          onModerate={handleModerate}
+          canModerate={{
+            youtube: auth.youtube && !!youtubeLiveChatId,
+            twitch: auth.twitch && !!twitchChannel,
+          }}
+        />
       </main>
     </div>
   );

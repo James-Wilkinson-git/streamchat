@@ -103,11 +103,11 @@ function MessageBody({
   return <span className="text-foreground/80">{text}</span>;
 }
 
-const PLATFORM_COLORS: Record<string, string> = {
-  youtube: "bg-red-500/20 border-red-500/50",
-  twitch: "bg-purple-500/20 border-purple-500/50",
-  tiktok: "bg-zinc-500/20 border-zinc-500/50",
-  instagram: "bg-pink-500/20 border-pink-500/50",
+const PLATFORM_BADGE: Record<string, string> = {
+  youtube: "bg-red-500/15 text-red-600 dark:text-red-400",
+  twitch: "bg-purple-500/15 text-purple-600 dark:text-purple-400",
+  tiktok: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400",
+  instagram: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
 };
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -126,28 +126,22 @@ const TIMEOUT_PRESETS = [
 export type ModerateAction = "delete" | "timeout" | "ban";
 
 export function ChatPanel({
-  title,
-  platform,
   messages,
   isLoading,
   error,
-  onClear,
   onModerate,
   canModerate,
 }: {
-  title: string;
-  platform: string;
   messages: UnifiedMessage[];
   isLoading?: boolean;
   error?: string | null;
-  onClear?: () => void;
   onModerate?: (
     platform: string,
     message: UnifiedMessage,
     action: ModerateAction,
     extra?: { durationSeconds?: number }
   ) => void;
-  canModerate?: boolean;
+  canModerate?: Partial<Record<string, boolean>>;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
@@ -175,38 +169,11 @@ export function ChatPanel({
     }
   }, [messages, autoScroll]);
 
-  const borderClass =
-    PLATFORM_COLORS[platform] ?? "bg-zinc-500/20 border-zinc-500/50";
-  const label = PLATFORM_LABELS[platform] ?? platform;
-
   return (
-    <div
-      className={`flex flex-col rounded-2xl border-2 ${borderClass} overflow-hidden min-h-[280px] max-h-[50vh] md:max-h-[60vh] flex-1`}
-    >
-      <div className="flex items-center justify-between gap-2 px-4 py-3 shrink-0 border-b border-current/20">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
-            {label}
-          </span>
-          {title && (
-            <span className="text-sm font-medium truncate" title={title}>
-              {title}
-            </span>
-          )}
-        </div>
-        {onClear && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center text-sm opacity-70 hover:opacity-100 px-4 py-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 active:bg-black/15 dark:active:bg-white/15 touch-manipulation"
-          >
-            Clear
-          </button>
-        )}
-      </div>
+    <div className="flex flex-col rounded-2xl border border-black/[0.06] dark:border-white/10 bg-white/70 dark:bg-white/[0.03] backdrop-blur-sm shadow-sm shadow-black/[0.03] dark:shadow-black/20 overflow-hidden min-h-[280px] max-h-[70vh] flex-1">
       <div
         ref={listRef}
-        className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-2 text-sm"
+        className="slim-scrollbar flex-1 overflow-y-auto overscroll-contain px-3 py-2 space-y-0.5 text-sm"
         onScroll={(e) => {
           const el = e.currentTarget;
           const atBottom =
@@ -220,100 +187,121 @@ export function ChatPanel({
           </div>
         )}
         {isLoading && messages.length === 0 && (
-          <div className="text-zinc-500 dark:text-zinc-400 text-sm py-4">
-            Connecting…
+          <div className="flex items-center justify-center gap-1.5 text-zinc-400 dark:text-zinc-500 text-sm py-6">
+            <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse [animation-delay:150ms]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse [animation-delay:300ms]" />
+            <span className="ml-1.5">Connecting…</span>
           </div>
         )}
         {!error && messages.length === 0 && !isLoading && (
-          <div className="text-zinc-500 dark:text-zinc-400 text-sm py-4">
+          <div className="text-zinc-400 dark:text-zinc-500 text-sm py-6 text-center">
             No messages yet. Start the stream or wait for chat.
           </div>
         )}
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            className="group wrap-break-word leading-snug py-0.5 flex items-start gap-1"
-          >
-            <div className="flex-1 min-w-0 wrap-break-word">
-              <span className="font-semibold text-foreground/90 mr-1.5">
-                {m.author}:
-              </span>
-              <MessageBody platform={platform} text={m.text} raw={m.raw} />
-            </div>
-            {canModerate &&
-              onModerate &&
-              (platform === "youtube" || platform === "twitch") && (
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    aria-label="Moderator actions"
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-base opacity-70 hover:opacity-100 active:opacity-100 active:bg-black/10 dark:active:bg-white/10 touch-manipulation"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenuMessageId(menuMessageId === m.id ? null : m.id);
-                      setMenuAnchor({ x: e.clientX, y: e.clientY });
-                    }}
-                  >
-                    ⋮
-                  </button>
-                  {menuMessageId === m.id && menuAnchor && (
-                    <div
-                      ref={menuRef}
-                      className="fixed z-50 py-2 rounded-xl bg-zinc-800 dark:bg-zinc-700 border-2 border-zinc-600 shadow-xl min-w-[180px]"
-                      style={{
-                        left: Math.min(
-                          menuAnchor.x,
-                          typeof window !== "undefined"
-                            ? window.innerWidth - 200
-                            : menuAnchor.x
-                        ),
-                        top: menuAnchor.y + 4,
+        {messages.map((m) => {
+          const badgeClass =
+            PLATFORM_BADGE[m.platform] ?? "bg-zinc-500/15 text-zinc-500";
+          const badgeLabel = PLATFORM_LABELS[m.platform] ?? m.platform;
+          return (
+            <div
+              key={m.id}
+              className="group wrap-break-word leading-snug py-1 px-2 -mx-2 rounded-lg flex items-start gap-1 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors"
+            >
+              <div className="flex-1 min-w-0 wrap-break-word">
+                {m.authorImage && (
+                  <img
+                    src={m.authorImage}
+                    alt=""
+                    className="inline-block h-4 w-4 rounded-full align-middle mr-1.5 -mt-0.5"
+                    loading="lazy"
+                  />
+                )}
+                <span
+                  className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md mr-1.5 align-middle ${badgeClass}`}
+                >
+                  {badgeLabel}
+                </span>
+                <span className="font-semibold text-foreground/90 mr-1.5">
+                  {m.author}:
+                </span>
+                <MessageBody platform={m.platform} text={m.text} raw={m.raw} />
+              </div>
+              {canModerate?.[m.platform] &&
+                onModerate &&
+                (m.platform === "youtube" || m.platform === "twitch") && (
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      aria-label="Moderator actions"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-base text-foreground/40 opacity-0 group-hover:opacity-100 hover:opacity-100! hover:text-foreground focus-visible:opacity-100 active:bg-black/10 dark:active:bg-white/10 touch-manipulation transition-opacity"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuMessageId(menuMessageId === m.id ? null : m.id);
+                        setMenuAnchor({ x: e.clientX, y: e.clientY });
                       }}
                     >
-                      <button
-                        type="button"
-                        className="w-full text-left px-4 py-3 min-h-[48px] text-base rounded-lg hover:bg-zinc-700 dark:hover:bg-zinc-600 active:bg-zinc-600 dark:active:bg-zinc-500 touch-manipulation"
-                        onClick={() => {
-                          onModerate(platform, m, "delete");
-                          setMenuMessageId(null);
-                          setMenuAnchor(null);
+                      ⋮
+                    </button>
+                    {menuMessageId === m.id && menuAnchor && (
+                      <div
+                        ref={menuRef}
+                        className="fixed z-50 py-1.5 rounded-xl bg-zinc-900/95 dark:bg-zinc-800/95 backdrop-blur-md border border-white/10 shadow-2xl shadow-black/40 min-w-[190px]"
+                        style={{
+                          left: Math.min(
+                            menuAnchor.x,
+                            typeof window !== "undefined"
+                              ? window.innerWidth - 200
+                              : menuAnchor.x
+                          ),
+                          top: menuAnchor.y + 4,
                         }}
                       >
-                        Delete message
-                      </button>
-                      {TIMEOUT_PRESETS.map(({ label, seconds }) => (
                         <button
-                          key={seconds}
                           type="button"
-                          className="w-full text-left px-4 py-3 min-h-[48px] text-base rounded-lg hover:bg-zinc-700 dark:hover:bg-zinc-600 active:bg-zinc-600 dark:active:bg-zinc-500 touch-manipulation"
+                          className="w-full text-left px-4 py-3 min-h-[48px] text-base text-zinc-100 rounded-lg hover:bg-white/10 active:bg-white/15 touch-manipulation transition-colors"
                           onClick={() => {
-                            onModerate(platform, m, "timeout", {
-                              durationSeconds: seconds,
-                            });
+                            onModerate(m.platform, m, "delete");
                             setMenuMessageId(null);
                             setMenuAnchor(null);
                           }}
                         >
-                          Timeout {label}
+                          Delete message
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="w-full text-left px-4 py-3 min-h-[48px] text-base rounded-lg hover:bg-zinc-700 dark:hover:bg-zinc-600 active:bg-zinc-600 dark:active:bg-zinc-500 text-red-400 touch-manipulation"
-                        onClick={() => {
-                          onModerate(platform, m, "ban");
-                          setMenuMessageId(null);
-                          setMenuAnchor(null);
-                        }}
-                      >
-                        Ban user
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-          </div>
-        ))}
+                        {TIMEOUT_PRESETS.map(({ label, seconds }) => (
+                          <button
+                            key={seconds}
+                            type="button"
+                            className="w-full text-left px-4 py-3 min-h-[48px] text-base text-zinc-100 rounded-lg hover:bg-white/10 active:bg-white/15 touch-manipulation transition-colors"
+                            onClick={() => {
+                              onModerate(m.platform, m, "timeout", {
+                                durationSeconds: seconds,
+                              });
+                              setMenuMessageId(null);
+                              setMenuAnchor(null);
+                            }}
+                          >
+                            Timeout {label}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-3 min-h-[48px] text-base text-red-400 rounded-lg hover:bg-red-500/10 active:bg-red-500/15 touch-manipulation transition-colors"
+                          onClick={() => {
+                            onModerate(m.platform, m, "ban");
+                            setMenuMessageId(null);
+                            setMenuAnchor(null);
+                          }}
+                        >
+                          Ban user
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f7f8;
+  --foreground: #0f1115;
 }
 
 @theme inline {
@@ -14,15 +14,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #0a0b0f;
+    --foreground: #e8e8ec;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 /* iPad safe area padding when viewport-fit=cover */
@@ -30,4 +32,20 @@ body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   padding-top: env(safe-area-inset-top);
+}
+
+/* slim, theme-matched scrollbar for the chat feed */
+.slim-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 140, 155, 0.35) transparent;
+}
+.slim-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(140, 140, 155, 0.35);
+  border-radius: 9999px;
+}
+.slim-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
 }

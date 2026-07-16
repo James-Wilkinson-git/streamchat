@@ -8,7 +8,7 @@ function getBaseUrl(): string {
 
 function clearCookies(platform: string | null) {
   const baseUrl = getBaseUrl();
-  const response = NextResponse.redirect(baseUrl);
+  const response = NextResponse.redirect(`${baseUrl}/setup`);
   const opts = {
     path: "/",
     maxAge: 0,

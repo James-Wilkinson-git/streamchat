@@ -20,10 +20,12 @@ export async function GET() {
   }
   const baseUrl = getBaseUrl();
   const redirectUri = `${baseUrl}/api/auth/youtube/callback`;
-  // Only request readonly to avoid Google sensitive-scope app verification.
-  // Read: channels, search, videos, liveChat messages. Moderation (delete/ban) requires youtube.force-ssl.
+  // youtube.force-ssl is required for chat moderation (delete/ban). It's a
+  // restricted scope but only needs Google verification if published publicly;
+  // for a personal app in testing mode with the account added as a test user
+  // it works immediately.
   const scope = encodeURIComponent(
-    "https://www.googleapis.com/auth/youtube.readonly"
+    "https://www.googleapis.com/auth/youtube.force-ssl"
   );
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${YOUTUBE_CLIENT_ID}&redirect_uri=${encodeURIComponent(
     redirectUri

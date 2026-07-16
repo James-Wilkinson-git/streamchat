@@ -15,11 +15,13 @@ export async function GET(request: NextRequest) {
   const error = request.nextUrl.searchParams.get("error");
   if (error) {
     return NextResponse.redirect(
-      `${baseUrl}?twitch_error=${encodeURIComponent(error)}`
+      `${baseUrl}/setup?twitch_error=${encodeURIComponent(error)}`
     );
   }
   if (!code || !TWITCH_CLIENT_ID || !TWITCH_CLIENT_SECRET) {
-    return NextResponse.redirect(`${baseUrl}?twitch_error=missing_config`);
+    return NextResponse.redirect(
+      `${baseUrl}/setup?twitch_error=missing_config`
+    );
   }
   const redirectUri = `${baseUrl}/api/auth/twitch/callback`;
   const body = new URLSearchParams({
@@ -37,14 +39,14 @@ export async function GET(request: NextRequest) {
   if (!res.ok) {
     const err = await res.text();
     return NextResponse.redirect(
-      `${baseUrl}?twitch_error=${encodeURIComponent(err)}`
+      `${baseUrl}/setup?twitch_error=${encodeURIComponent(err)}`
     );
   }
   const data = (await res.json()) as {
     access_token: string;
     expires_in: number;
   };
-  const response = NextResponse.redirect(baseUrl);
+  const response = NextResponse.redirect(`${baseUrl}/setup`);
   response.cookies.set("twitch_access_token", data.access_token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
