@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
   }
   const data = (await res.json()) as {
     access_token: string;
+    refresh_token?: string;
     expires_in: number;
   };
   const response = NextResponse.redirect(`${baseUrl}/setup`);
@@ -54,5 +55,14 @@ export async function GET(request: NextRequest) {
     maxAge: data.expires_in,
     path: "/",
   });
+  if (data.refresh_token) {
+    response.cookies.set("twitch_refresh_token", data.refresh_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 180, // 180 days
+      path: "/",
+    });
+  }
   return response;
 }

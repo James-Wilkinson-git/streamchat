@@ -22,6 +22,7 @@ function clearCookies(platform: string | null) {
   }
   if (platform === "twitch" || platform === "all") {
     response.cookies.set("twitch_access_token", "", opts);
+    response.cookies.set("twitch_refresh_token", "", opts);
   }
   return response;
 }

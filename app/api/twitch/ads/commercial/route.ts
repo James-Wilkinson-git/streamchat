@@ -1,25 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { applyRefreshedTwitchCookies, getValidTwitchToken } from "@/lib/twitch-auth";
 
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID;
 
-async function getBroadcasterId(token: string): Promise<string | null> {
-  const res = await fetch("https://id.twitch.tv/oauth2/validate", {
-    headers: { Authorization: `OAuth ${token}` },
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { user_id?: string };
-  return data.user_id ?? null;
-}
-
 export async function POST(request: NextRequest) {
-  const token = request.cookies.get("twitch_access_token")?.value;
-  if (!token || !TWITCH_CLIENT_ID) {
+  const ctx = await getValidTwitchToken(request);
+  if (!ctx || !TWITCH_CLIENT_ID) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const broadcasterId = await getBroadcasterId(token);
-  if (!broadcasterId) {
-    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-  }
+  const { token, userId: broadcasterId, refreshed } = ctx;
   const body = await request.json().catch(() => ({}));
   let length = Number(body?.length);
   if (!Number.isInteger(length) || length < 30) length = 30;
@@ -39,15 +28,19 @@ export async function POST(request: NextRequest) {
     message?: string;
   };
   if (!res.ok) {
-    return NextResponse.json(
+    const errorResponse = NextResponse.json(
       { error: data.message || data.error || "Failed to start commercial" },
       { status: res.status }
     );
+    applyRefreshedTwitchCookies(errorResponse, refreshed);
+    return errorResponse;
   }
   const item = data.data?.[0];
-  return NextResponse.json({
+  const response = NextResponse.json({
     length: item?.length ?? length,
     message: item?.message ?? "",
     retryAfter: item?.retry_after ?? 480,
   });
+  applyRefreshedTwitchCookies(response, refreshed);
+  return response;
 }

@@ -1,25 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { applyRefreshedTwitchCookies, getValidTwitchToken } from "@/lib/twitch-auth";
 
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID;
 
-async function getBroadcasterId(token: string): Promise<string | null> {
-  const res = await fetch("https://id.twitch.tv/oauth2/validate", {
-    headers: { Authorization: `OAuth ${token}` },
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { user_id?: string };
-  return data.user_id ?? null;
-}
-
 export async function POST(request: NextRequest) {
-  const token = request.cookies.get("twitch_access_token")?.value;
-  if (!token || !TWITCH_CLIENT_ID) {
+  const ctx = await getValidTwitchToken(request);
+  if (!ctx || !TWITCH_CLIENT_ID) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const broadcasterId = await getBroadcasterId(token);
-  if (!broadcasterId) {
-    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-  }
+  const { token, userId: broadcasterId, refreshed } = ctx;
   const res = await fetch(
     `https://api.twitch.tv/helix/channels/ads/schedule/snooze?broadcaster_id=${broadcasterId}`,
     {
@@ -32,10 +21,12 @@ export async function POST(request: NextRequest) {
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    return NextResponse.json(
+    const errorResponse = NextResponse.json(
       { error: (err as { message?: string }).message || "Snooze failed" },
       { status: res.status }
     );
+    applyRefreshedTwitchCookies(errorResponse, refreshed);
+    return errorResponse;
   }
   const data = (await res.json()) as {
     data?: Array<{
@@ -45,9 +36,11 @@ export async function POST(request: NextRequest) {
     }>;
   };
   const item = data.data?.[0];
-  return NextResponse.json({
+  const response = NextResponse.json({
     snoozeCount: item?.snooze_count ?? 0,
     snoozeRefreshAt: item?.snooze_refresh_at ?? null,
     nextAdAt: item?.next_ad_at ?? null,
   });
+  applyRefreshedTwitchCookies(response, refreshed);
+  return response;
 }

@@ -1,25 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { applyRefreshedTwitchCookies, getValidTwitchToken } from "@/lib/twitch-auth";
 
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID;
 
-async function getBroadcasterId(token: string): Promise<string | null> {
-  const res = await fetch("https://id.twitch.tv/oauth2/validate", {
-    headers: { Authorization: `OAuth ${token}` },
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { user_id?: string };
-  return data.user_id ?? null;
-}
-
 export async function GET(request: NextRequest) {
-  const token = request.cookies.get("twitch_access_token")?.value;
-  if (!token || !TWITCH_CLIENT_ID) {
+  const ctx = await getValidTwitchToken(request);
+  if (!ctx || !TWITCH_CLIENT_ID) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const broadcasterId = await getBroadcasterId(token);
-  if (!broadcasterId) {
-    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-  }
+  const { token, userId: broadcasterId, refreshed } = ctx;
   let total = 0;
   let cursor: string | undefined;
   do {
@@ -35,10 +24,12 @@ export async function GET(request: NextRequest) {
       },
     });
     if (!res.ok) {
-      return NextResponse.json(
+      const errorResponse = NextResponse.json(
         { error: "Failed to get chatters", total: 0 },
         { status: res.status }
       );
+      applyRefreshedTwitchCookies(errorResponse, refreshed);
+      return errorResponse;
     }
     const data = (await res.json()) as {
       data?: unknown[];
@@ -47,5 +38,7 @@ export async function GET(request: NextRequest) {
     total += data.data?.length ?? 0;
     cursor = data.pagination?.cursor;
   } while (cursor);
-  return NextResponse.json({ total });
+  const response = NextResponse.json({ total });
+  applyRefreshedTwitchCookies(response, refreshed);
+  return response;
 }

@@ -1,26 +1,10 @@
 "use client";
 
+import { YouTubeIcon, TwitchIcon } from "./PlatformIcon";
+
 interface AuthStatus {
   youtube: boolean;
   twitch: boolean;
-}
-
-function YouTubeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
-      <path d="M8 5v14l11-7z" />
-    </svg>
-  );
-}
-
-function TwitchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
-      <path d="M4.5 2 2 6.5v13h5.5V22l3.5-2.5h4L20 14V2H4.5Zm13.5 11-3 3h-4l-2.5 2.5V16H5V4h13v9Z" />
-      <rect x="9" y="6.5" width="2" height="5.5" />
-      <rect x="14" y="6.5" width="2" height="5.5" />
-    </svg>
-  );
 }
 
 function PlatformCard({
@@ -39,7 +23,7 @@ function PlatformCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-black/[0.06] dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-4 py-3">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-black/6 dark:border-white/10 bg-white/60 dark:bg-white/3 px-4 py-3">
       <div className="flex items-center gap-3">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${colorClass}`}
@@ -92,7 +76,7 @@ export function LoginButtons({
         colorClass="bg-red-600"
         loginHref="/api/auth/youtube"
         logoutHref="/api/auth/logout?platform=youtube"
-        icon={<YouTubeIcon />}
+        icon={<YouTubeIcon className="h-4 w-4 fill-white" />}
       />
       <PlatformCard
         name="Twitch"
@@ -100,7 +84,7 @@ export function LoginButtons({
         colorClass="bg-purple-600"
         loginHref="/api/auth/twitch"
         logoutHref="/api/auth/logout?platform=twitch"
-        icon={<TwitchIcon />}
+        icon={<TwitchIcon className="h-4 w-4 fill-white" />}
       />
     </div>
   );

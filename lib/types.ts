@@ -9,6 +9,7 @@ export interface UnifiedMessage {
   text: string;
   timestamp: number;
   raw?: unknown;
+  deleted?: boolean;
 }
 
 // YouTube API types (simplified)

@@ -25,10 +25,13 @@ interface TwitchMessageItem {
   userId?: string;
   message: string;
   timestamp: number;
+  color?: string;
+  emotes?: Record<string, string[]>;
+  badges?: Record<string, string | undefined>;
 }
 
 function normalizeYouTubeMessage(
-  item: YouTubeMessageItem
+  item: YouTubeMessageItem,
 ): UnifiedMessage | null {
   const snippet = item.snippet;
   if (!snippet || snippet.type !== "textMessageEvent") return null;
@@ -63,9 +66,10 @@ export default function Home() {
   const [youtubeMessages, setYoutubeMessages] = useState<UnifiedMessage[]>([]);
   const [twitchMessages, setTwitchMessages] = useState<UnifiedMessage[]>([]);
   const [youtubeLiveChatId, setYoutubeLiveChatId] = useState<string | null>(
-    null
+    null,
   );
   const [twitchChannel, setTwitchChannel] = useState("");
+  const [twitchBadges, setTwitchBadges] = useState<Record<string, string>>({});
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
   const [twitchError, setTwitchError] = useState<string | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(false);
@@ -102,7 +106,7 @@ export default function Home() {
         setYoutubeError(
           res.status === 404
             ? "You're not live"
-            : data.error || "Failed to load"
+            : data.error || "Failed to load",
         );
         return;
       }
@@ -150,6 +154,25 @@ export default function Home() {
   }, [auth.twitch, loadMyTwitch]);
 
   useEffect(() => {
+    if (!twitchChannel) {
+      setTwitchBadges({});
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/twitch/badges?channel=${encodeURIComponent(twitchChannel)}`, {
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.badges) setTwitchBadges(data.badges);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [twitchChannel]);
+
+  useEffect(() => {
     const liveChatId = youtubeLiveChatId;
     if (!liveChatId) return;
     let cancelled = false;
@@ -160,9 +183,9 @@ export default function Home() {
         : "";
       const res = await fetch(
         `/api/youtube/live-chat?liveChatId=${encodeURIComponent(
-          liveChatId
+          liveChatId,
         )}${token}`,
-        { credentials: "include" }
+        { credentials: "include" },
       );
       const data = await res.json().catch(() => ({}));
       if (cancelled) return;
@@ -186,7 +209,7 @@ export default function Home() {
       if (!cancelled && nextToken) {
         youtubePollTimerRef.current = window.setTimeout(
           () => poll(nextToken),
-          interval
+          interval,
         );
       } else if (!cancelled) {
         youtubePollTimerRef.current = window.setTimeout(() => poll(), interval);
@@ -204,7 +227,7 @@ export default function Home() {
     if (!twitchChannel) return;
     const res = await fetch(
       `/api/twitch/chat?channel=${encodeURIComponent(twitchChannel)}`,
-      { credentials: "include" }
+      { credentials: "include" },
     );
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -250,7 +273,7 @@ export default function Home() {
       platform: string,
       message: UnifiedMessage,
       action: "delete" | "timeout" | "ban",
-      extra?: { durationSeconds?: number }
+      extra?: { durationSeconds?: number },
     ) => {
       if (platform === "youtube") {
         if (!youtubeLiveChatId) return;
@@ -275,7 +298,17 @@ export default function Home() {
           setYoutubeError(data.error || "Moderation failed");
           return;
         }
-        setYoutubeMessages((prev) => prev.filter((m) => m.id !== message.id));
+        if (action === "delete") {
+          setYoutubeMessages((prev) =>
+            prev.map((m) =>
+              m.id === message.id ? { ...m, deleted: true } : m,
+            ),
+          );
+        } else {
+          setYoutubeMessages((prev) =>
+            prev.filter((m) => m.id !== message.id),
+          );
+        }
       } else if (platform === "twitch") {
         if (!twitchChannel) return;
         const raw = message.raw as TwitchMessageItem | undefined;
@@ -299,17 +332,25 @@ export default function Home() {
           setTwitchError(data.error || "Moderation failed");
           return;
         }
-        setTwitchMessages((prev) => prev.filter((m) => m.id !== message.id));
+        if (action === "delete") {
+          setTwitchMessages((prev) =>
+            prev.map((m) =>
+              m.id === message.id ? { ...m, deleted: true } : m,
+            ),
+          );
+        } else {
+          setTwitchMessages((prev) => prev.filter((m) => m.id !== message.id));
+        }
       }
     },
-    [youtubeLiveChatId, twitchChannel]
+    [youtubeLiveChatId, twitchChannel],
   );
 
   const connected = auth.youtube || auth.twitch;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <header className="shrink-0 border-b border-black/[0.06] dark:border-white/10 bg-white/70 dark:bg-black/30 backdrop-blur-md safe-area-padding sticky top-0 z-10">
+      <header className="shrink-0 border-b border-black/6 dark:border-white/10 bg-white/70 dark:bg-black/30 backdrop-blur-md safe-area-padding sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span
@@ -335,7 +376,7 @@ export default function Home() {
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-2 py-2 flex flex-col gap-2">
         {!connected && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-black/[0.06] dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-4 py-3 text-sm">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-black/6 dark:border-white/10 bg-white/60 dark:bg-white/3 px-4 py-3 text-sm">
             <span className="text-foreground/60">
               Not connected to YouTube or Twitch.
             </span>
@@ -348,7 +389,7 @@ export default function Home() {
           </div>
         )}
         {auth.twitch && twitchChannel && (
-          <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-black/[0.06] dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-4 py-2.5 shrink-0">
+          <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-black/6 dark:border-white/10 bg-white/60 dark:bg-white/3 px-4 py-2.5 shrink-0">
             <TwitchStreamStats />
             <div className="h-4 w-px bg-black/10 dark:bg-white/10 hidden sm:block" />
             <TwitchAdsControl />
@@ -368,6 +409,7 @@ export default function Home() {
             youtube: auth.youtube && !!youtubeLiveChatId,
             twitch: auth.twitch && !!twitchChannel,
           }}
+          twitchBadges={twitchBadges}
         />
       </main>
     </div>
