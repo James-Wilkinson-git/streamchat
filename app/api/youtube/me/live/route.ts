@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   // lag several minutes behind a stream actually going live, which made this
   // endpoint report "not live" long after the broadcast started.
   const broadcastsUrl =
-    "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&mine=true";
+    "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all";
   let broadcastsRes = await fetch(broadcastsUrl, {
     headers: { Authorization: `Bearer ${token}` },
   });
