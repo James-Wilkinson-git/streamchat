@@ -12,53 +12,42 @@ export async function GET(request: NextRequest) {
   }
   let refreshed: RefreshedYouTubeToken | null = null;
 
-  let channelsRes = await fetch(
-    "https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true",
-    { headers: { Authorization: `Bearer ${token}` } }
-  );
-  if (channelsRes.status === 401) {
+  // liveBroadcasts.list with broadcastStatus=active reflects the broadcaster's
+  // own stream immediately. search.list?eventType=live is index-backed and can
+  // lag several minutes behind a stream actually going live, which made this
+  // endpoint report "not live" long after the broadcast started.
+  const broadcastsUrl =
+    "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&mine=true";
+  let broadcastsRes = await fetch(broadcastsUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (broadcastsRes.status === 401) {
     const refreshToken = request.cookies.get("youtube_refresh_token")?.value;
     refreshed = refreshToken ? await refreshYouTubeAccessToken(refreshToken) : null;
     if (refreshed) {
       token = refreshed.accessToken;
-      channelsRes = await fetch(
-        "https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true",
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      broadcastsRes = await fetch(broadcastsUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
     }
   }
-  if (!channelsRes.ok) {
-    const err = await channelsRes.json().catch(() => ({}));
-    const errorResponse = NextResponse.json(
-      { error: "Failed to get channel", details: err },
-      { status: channelsRes.status }
-    );
-    applyRefreshedYouTubeCookie(errorResponse, refreshed);
-    return errorResponse;
-  }
-  const channelsData = (await channelsRes.json()) as { items?: { id: string }[] };
-  const channelId = channelsData.items?.[0]?.id;
-  if (!channelId) {
-    const errorResponse = NextResponse.json({ error: "No channel found" }, { status: 404 });
-    applyRefreshedYouTubeCookie(errorResponse, refreshed);
-    return errorResponse;
-  }
-  const searchRes = await fetch(
-    `https://www.googleapis.com/youtube/v3/search?part=id,snippet&channelId=${channelId}&eventType=live&type=video`,
-    { headers: { Authorization: `Bearer ${token}` } }
-  );
-  if (!searchRes.ok) {
-    const err = await searchRes.json().catch(() => ({}));
+  if (!broadcastsRes.ok) {
+    const err = await broadcastsRes.json().catch(() => ({}));
     const errorResponse = NextResponse.json(
       { error: "Failed to find live stream", details: err },
-      { status: searchRes.status }
+      { status: broadcastsRes.status }
     );
     applyRefreshedYouTubeCookie(errorResponse, refreshed);
     return errorResponse;
   }
-  const searchData = (await searchRes.json()) as { items?: { id?: { videoId?: string } }[] };
-  const videoId = searchData.items?.[0]?.id?.videoId ?? null;
-  if (!videoId) {
+  const broadcastsData = (await broadcastsRes.json()) as {
+    items?: {
+      id?: string;
+      snippet?: { liveChatId?: string; title?: string };
+    }[];
+  };
+  const broadcast = broadcastsData.items?.[0];
+  if (!broadcast) {
     const errorResponse = NextResponse.json(
       { error: "You are not live", live: false },
       { status: 404 }
@@ -66,24 +55,9 @@ export async function GET(request: NextRequest) {
     applyRefreshedYouTubeCookie(errorResponse, refreshed);
     return errorResponse;
   }
-  const videoRes = await fetch(
-    `https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet&id=${videoId}`,
-    { headers: { Authorization: `Bearer ${token}` } }
-  );
-  if (!videoRes.ok) {
-    const err = await videoRes.json().catch(() => ({}));
-    const errorResponse = NextResponse.json(
-      { error: "Failed to get video details", details: err },
-      { status: videoRes.status }
-    );
-    applyRefreshedYouTubeCookie(errorResponse, refreshed);
-    return errorResponse;
-  }
-  const videoData = (await videoRes.json()) as {
-    items?: { liveStreamingDetails?: { activeLiveChatId?: string }; snippet?: { title?: string } }[];
-  };
-  const liveChatId = videoData.items?.[0]?.liveStreamingDetails?.activeLiveChatId;
-  const title = videoData.items?.[0]?.snippet?.title ?? "Live";
+  const videoId = broadcast.id;
+  const liveChatId = broadcast.snippet?.liveChatId;
+  const title = broadcast.snippet?.title ?? "Live";
   if (!liveChatId) {
     const errorResponse = NextResponse.json(
       { error: "No active chat for this stream", live: true, videoId },

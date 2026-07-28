@@ -6,17 +6,17 @@ import { ChatPanel } from "./components/ChatPanel";
 import { TwitchStreamStats } from "./components/TwitchStreamStats";
 import { TwitchAdsControl } from "./components/TwitchAdsControl";
 import { TwitchRaidButton } from "./components/TwitchRaidButton";
-import type { UnifiedMessage } from "@/lib/types";
+import type { UnifiedMessage, YouTubeLiveChatMessage } from "@/lib/types";
 
-interface YouTubeMessageItem {
-  id: string;
-  snippet?: { displayMessage?: string; publishedAt?: string; type?: string };
-  authorDetails?: {
-    displayName?: string;
-    profileImageUrl?: string;
-    channelId?: string;
-  };
-}
+const SUPPORTED_YOUTUBE_EVENTS = new Set([
+  "textMessageEvent",
+  "superChatEvent",
+  "superStickerEvent",
+  "newSponsorEvent",
+  "memberMilestoneChatEvent",
+  "membershipGiftingEvent",
+  "giftMembershipReceivedEvent",
+]);
 
 interface TwitchMessageItem {
   id: string;
@@ -31,12 +31,49 @@ interface TwitchMessageItem {
 }
 
 function normalizeYouTubeMessage(
-  item: YouTubeMessageItem,
+  item: YouTubeLiveChatMessage,
 ): UnifiedMessage | null {
   const snippet = item.snippet;
-  if (!snippet || snippet.type !== "textMessageEvent") return null;
-  const text = snippet.displayMessage ?? "";
-  if (!text) return null;
+  if (!snippet || !SUPPORTED_YOUTUBE_EVENTS.has(snippet.type)) return null;
+  let text: string;
+  switch (snippet.type) {
+    case "superChatEvent":
+      text = snippet.superChatDetails?.userComment ?? "";
+      break;
+    case "superStickerEvent":
+      text = snippet.superStickerDetails?.superStickerMetadata.altText ?? "";
+      break;
+    case "newSponsorEvent": {
+      const level = snippet.newSponsorDetails?.memberLevelName ?? "member";
+      text = snippet.newSponsorDetails?.isUpgrade
+        ? `upgraded to ${level}`
+        : `became a ${level}`;
+      break;
+    }
+    case "memberMilestoneChatEvent": {
+      const details = snippet.memberMilestoneChatDetails;
+      text = `member for ${details?.memberMonth ?? "?"} months${
+        details?.userComment ? ` — ${details.userComment}` : ""
+      }`;
+      break;
+    }
+    case "membershipGiftingEvent": {
+      const details = snippet.membershipGiftingDetails;
+      const count = details?.giftMembershipsCount ?? 0;
+      text = `gifted ${count} ${details?.giftMembershipsLevelName ?? "membership"}${
+        count === 1 ? "" : "s"
+      }`;
+      break;
+    }
+    case "giftMembershipReceivedEvent":
+      text = `received a gifted ${
+        snippet.giftMembershipReceivedDetails?.memberLevelName ?? "membership"
+      }`;
+      break;
+    default:
+      text = snippet.displayMessage ?? "";
+  }
+  if (!text && snippet.type === "textMessageEvent") return null;
   return {
     id: item.id,
     platform: "youtube",
@@ -194,7 +231,7 @@ export default function Home() {
         return;
       }
       setYoutubeError(null);
-      const items = (data.items ?? []) as YouTubeMessageItem[];
+      const items = (data.items ?? []) as YouTubeLiveChatMessage[];
       const normalized = items
         .map(normalizeYouTubeMessage)
         .filter((m): m is UnifiedMessage => m != null);
@@ -277,7 +314,7 @@ export default function Home() {
     ) => {
       if (platform === "youtube") {
         if (!youtubeLiveChatId) return;
-        const raw = message.raw as YouTubeMessageItem | undefined;
+        const raw = message.raw as YouTubeLiveChatMessage | undefined;
         const channelId = raw?.authorDetails?.channelId;
         const res = await fetch("/api/youtube/moderate", {
           method: "POST",

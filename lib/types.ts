@@ -12,17 +12,70 @@ export interface UnifiedMessage {
   deleted?: boolean;
 }
 
-// YouTube API types (simplified)
+// YouTube API types (simplified to the fields this app reads)
+export interface YouTubeSuperChatDetails {
+  amountMicros: string;
+  currency: string;
+  amountDisplayString: string;
+  userComment?: string;
+  tier: number;
+}
+
+export interface YouTubeSuperStickerDetails {
+  superStickerMetadata: {
+    stickerId: string;
+    altText: string;
+    language?: string;
+  };
+  amountMicros: string;
+  currency: string;
+  amountDisplayString: string;
+  tier: number;
+}
+
+export interface YouTubeNewSponsorDetails {
+  memberLevelName: string;
+  isUpgrade: boolean;
+}
+
+export interface YouTubeMemberMilestoneChatDetails {
+  userComment?: string;
+  memberMonth: number;
+  memberLevelName: string;
+}
+
+export interface YouTubeMembershipGiftingDetails {
+  giftMembershipsCount: number;
+  giftMembershipsLevelName: string;
+}
+
+export interface YouTubeGiftMembershipReceivedDetails {
+  memberLevelName: string;
+  gifterChannelId: string;
+  associatedMembershipGiftingMessageId: string;
+}
+
 export interface YouTubeLiveChatMessage {
   id: string;
   snippet: {
-    displayMessage: string;
+    displayMessage?: string;
     publishedAt: string;
     type: string;
+    superChatDetails?: YouTubeSuperChatDetails;
+    superStickerDetails?: YouTubeSuperStickerDetails;
+    newSponsorDetails?: YouTubeNewSponsorDetails;
+    memberMilestoneChatDetails?: YouTubeMemberMilestoneChatDetails;
+    membershipGiftingDetails?: YouTubeMembershipGiftingDetails;
+    giftMembershipReceivedDetails?: YouTubeGiftMembershipReceivedDetails;
   };
   authorDetails?: {
     displayName: string;
     profileImageUrl?: string;
+    channelId?: string;
+    isVerified?: boolean;
+    isChatOwner?: boolean;
+    isChatSponsor?: boolean;
+    isChatModerator?: boolean;
   };
 }
 

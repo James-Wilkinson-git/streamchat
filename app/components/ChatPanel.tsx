@@ -354,7 +354,7 @@ export function ChatPanel({
               {canModerate?.[m.platform] &&
                 onModerate &&
                 (m.platform === "youtube" || m.platform === "twitch") && (
-                  <span className="inline-flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <span className="inline-flex items-center gap-0.5">
                     {TIMEOUT_PRESETS.map(({ label, seconds }) => (
                       <button
                         key={seconds}
